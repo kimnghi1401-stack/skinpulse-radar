@@ -988,8 +988,23 @@ body {
 
 .intel-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.badge-yt {
+  background: #fde8e8;
+  color: #b42318;
+}
+
+.badge-tt {
+  background: #ece9fe;
+  color: #4431a8;
+}
+
+.badge-meta {
+  background: #e8f1fd;
+  color: #1d4ed8;
 }
 
 .intel-card {

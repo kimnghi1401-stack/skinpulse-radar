@@ -10,6 +10,7 @@ const state = {
   activeCategory: "all",
   region: "all",
   hours: 168,
+  platform: "all",
   sort: "newest",
   search: "",
   focusOnly: false,
@@ -40,6 +41,7 @@ const els = {
   categoryTabs: document.getElementById("categoryTabs"),
   categoryBanner: document.getElementById("categoryBanner"),
   timeFilters: document.getElementById("timeFilters"),
+  platformFilters: document.getElementById("platformFilters"),
   sortSelect: document.getElementById("sortSelect"),
   searchInput: document.getElementById("searchInput"),
   feedTitle: document.getElementById("feedTitle"),
@@ -249,6 +251,11 @@ function getFilteredArticles() {
       const matchesWatchTerm = watchTerms.some((kw) => hayWatch.includes(kw));
       if (!fromWatchFeed && !matchesWatchTerm) return false;
     }
+    if (state.platform === "social") {
+      if (!["youtube", "tiktok", "instagram", "facebook"].includes(art.platform)) return false;
+    } else if (state.platform === "article") {
+      if (["youtube", "tiktok", "instagram", "facebook"].includes(art.platform)) return false;
+    }
     if (state.hours > 0 && art.published_ts) {
       const ageHours = (nowSec - art.published_ts) / 3600;
       if (ageHours > state.hours) return false;
@@ -369,6 +376,14 @@ function renderCategories() {
   }
 }
 
+function platformBadgeHtml(platform) {
+  if (platform === "youtube") return `<span class="badge badge-yt">YouTube / Shorts</span>`;
+  if (platform === "tiktok") return `<span class="badge badge-tt">TikTok</span>`;
+  if (platform === "instagram") return `<span class="badge badge-meta">Instagram</span>`;
+  if (platform === "facebook") return `<span class="badge badge-meta">Facebook</span>`;
+  return "";
+}
+
 function renderIntelligence() {
   if (!state.activeResearch || !state.activeResearch.intelligence) {
     els.intelligencePanel.classList.add("hidden");
@@ -416,6 +431,18 @@ function renderIntelligence() {
         </li>
       `;
     })
+    .join("");
+
+  const ss = intel.social_summary || {};
+  const socialItems = (ss.highlights || [])
+    .map(
+      (s) => `
+      <li>
+        ${platformBadgeHtml(s.platform)}
+        <a class="intel-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(s.title)}</a>
+      </li>
+    `
+    )
     .join("");
 
   const savedSet = new Set(state.savedIdeas.map((i) => i.id));
@@ -474,6 +501,14 @@ function renderIntelligence() {
       <div class="intel-card intel-clay">
         <h3>3. Khách hàng đang nói &amp; lo gì?</h3>
         <ul class="intel-list">${concernItems || "<li>Chưa ghi nhận thắc mắc nổi bật.</li>"}</ul>
+      </div>
+
+      <div class="intel-card intel-clay">
+        <h3>4. YouTube / TikTok / Meta đang đăng gì?</h3>
+        <p class="panel-desc" style="margin-bottom:8px;">
+          Tìm thấy trong dữ liệu công khai: <strong>${ss.youtube_count || 0}</strong> YouTube · <strong>${ss.tiktok_count || 0}</strong> TikTok · <strong>${ss.meta_count || 0}</strong> Facebook/IG
+        </p>
+        <ul class="intel-list">${socialItems || "<li>Chưa có bài mạng xã hội công khai khớp từ khóa này.</li>"}</ul>
       </div>
     </div>
 
@@ -535,6 +570,7 @@ function renderNews() {
             <div class="meta-left">
               <span class="badge badge-cat">${escapeHtml(catLookup[art.category_id] || art.category_id)}</span>
               <span class="badge ${regionClass}">${regionLabel}</span>
+              ${platformBadgeHtml(art.platform)}
               <strong>${escapeHtml(art.source_name)}</strong>
               <span>• ${escapeHtml(formatRelativeTime(art.published_ts))}</span>
             </div>
@@ -852,6 +888,16 @@ function bindEvents() {
     if (!btn) return;
     state.hours = Number(btn.dataset.hours);
     els.timeFilters.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === btn));
+    renderIntelligence();
+    renderNews();
+  });
+
+  els.platformFilters.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-platform]");
+    if (!btn) return;
+    state.platform = btn.dataset.platform;
+    els.platformFilters.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c === btn));
+    renderIntelligence();
     renderNews();
   });
 
