@@ -104,6 +104,18 @@ def clean_google_news_title(title: str, source_name: str) -> str:
     return title.strip()
 
 
+def normalize_social_title_and_summary(title: str, desc: str) -> Tuple[str, str]:
+    """Keep long social captions (Facebook/Instagram) concise in title and rich in summary."""
+    clean_title = WHITESPACE_RE.sub(" ", title).strip()
+    clean_desc = desc.strip()
+    if len(clean_title) > 130:
+        if not clean_desc:
+            clean_desc = clean_title
+        cut = clean_title[:125].rsplit(" ", 1)[0]
+        clean_title = f"{cut}..."
+    return clean_title, clean_desc[:320] + ("..." if len(clean_desc) > 320 else "")
+
+
 def parse_rss_or_atom(xml_bytes: bytes, feed: FeedSource) -> List[Dict[str, Any]]:
     """Parse RSS 2.0 or Atom XML bytes into normalized article dictionaries."""
     root = ET.fromstring(xml_bytes)
@@ -128,12 +140,13 @@ def parse_rss_or_atom(xml_bytes: bytes, feed: FeedSource) -> List[Dict[str, Any]
             ts, iso = parse_date_ts(pub_date)
             if desc.lower() == title.lower() or desc.lower() == f"{title} {publisher}".lower():
                 desc = ""
+            final_title, final_summary = normalize_social_title_and_summary(title, desc)
             items.append(
                 enrich_article(
                     {
                         "id": make_id(f"{link}|{title}"),
-                        "title": title,
-                        "summary": desc[:320] + ("..." if len(desc) > 320 else ""),
+                        "title": final_title,
+                        "summary": final_summary,
                         "url": link,
                         "source_name": publisher,
                         "feed_id": feed["id"],
@@ -148,8 +161,8 @@ def parse_rss_or_atom(xml_bytes: bytes, feed: FeedSource) -> List[Dict[str, Any]
             )
         return items
 
-    # Atom fallback
-    ns = {"atom": "http://www.w3.org/2005/Atom"}
+    # Atom fallback (including YouTube channel feeds)
+    ns = {"atom": "http://www.w3.org/2005/Atom", "media": "http://search.yahoo.com/mrss/"}
     entries = root.findall(".//atom:entry", ns) or root.findall(".//entry")
     for entry in entries[:20]:
         title_raw = entry.findtext("atom:title", default=None, namespaces=ns)
@@ -172,17 +185,20 @@ def parse_rss_or_atom(xml_bytes: bytes, feed: FeedSource) -> List[Dict[str, Any]
         if summary_raw is None:
             summary_raw = entry.findtext("atom:content", default=None, namespaces=ns)
         if summary_raw is None:
+            summary_raw = entry.findtext("media:group/media:description", default=None, namespaces=ns)
+        if summary_raw is None:
             summary_raw = entry.findtext("summary")
         summary = strip_html(summary_raw)
         if not title or not link:
             continue
         ts, iso = parse_date_ts(updated)
+        final_title, final_summary = normalize_social_title_and_summary(title, summary)
         items.append(
             enrich_article(
                 {
                     "id": make_id(f"{link}|{title}"),
-                    "title": title,
-                    "summary": summary[:320] + ("..." if len(summary) > 320 else ""),
+                    "title": final_title,
+                    "summary": final_summary,
                     "url": link,
                     "source_name": feed["name"],
                     "feed_id": feed["id"],
@@ -287,7 +303,7 @@ def collect_and_dedupe_feeds(feeds: List[FeedSource]) -> Tuple[List[Dict[str, An
     """Fetch a list of feeds concurrently, deduplicate by title, and sort newest-first."""
     all_articles: List[Dict[str, Any]] = []
     statuses: List[Dict[str, Any]] = []
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=12) as pool:
         future_map = {pool.submit(fetch_single_feed, f): f for f in feeds}
         for fut in as_completed(future_map):
             items, status = fut.result()

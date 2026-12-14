@@ -198,6 +198,67 @@ DEFAULT_FEEDS: List[FeedSource] = [
             "&hl=vi-VN&gl=VN&ceid=VN:vi"
         ),
     },
+    {
+        "id": "yt_labmuffin",
+        "name": "YouTube · Lab Muffin Beauty Science",
+        "region": "intl",
+        "language": "en",
+        "category_id": "ingredients",
+        "kind": "rss",
+        "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UClBcQdpjoZoEHz_g8GEQz4g",
+    },
+    {
+        "id": "social_yt_intl",
+        "name": "YouTube & Shorts · Skincare (Global)",
+        "region": "intl",
+        "language": "en",
+        "category_id": "viral_trends",
+        "kind": "rss",
+        "url": (
+            "https://news.google.com/rss/search?"
+            "q=site:youtube.com+(skincare+OR+exosome+OR+microneedling+OR+%22chemical+peel%22+OR+laser)+when:14d"
+            "&hl=en-US&gl=US&ceid=US:en"
+        ),
+    },
+    {
+        "id": "social_tt_intl",
+        "name": "TikTok · Viral Skincare (Global)",
+        "region": "intl",
+        "language": "en",
+        "category_id": "viral_trends",
+        "kind": "rss",
+        "url": (
+            "https://news.google.com/rss/search?"
+            "q=site:tiktok.com+(skincare+OR+%22glass+skin%22+OR+peel+OR+microneedling+OR+retinol)+when:14d"
+            "&hl=en-US&gl=US&ceid=US:en"
+        ),
+    },
+    {
+        "id": "social_yt_vn",
+        "name": "YouTube & Shorts · Chăm sóc da (VN)",
+        "region": "vn",
+        "language": "vi",
+        "category_id": "treatments",
+        "kind": "rss",
+        "url": (
+            "https://news.google.com/rss/search?"
+            "q=site:youtube.com+(%22ch%C4%83m+s%C3%B3c+da%22+OR+%22peel+da%22+OR+%22tr%E1%BB%8B+n%C3%A1m%22+OR+skincare)+when:30d"
+            "&hl=vi-VN&gl=VN&ceid=VN:vi"
+        ),
+    },
+    {
+        "id": "social_meta_tt_vn",
+        "name": "TikTok & Facebook · Làm đẹp (VN)",
+        "region": "vn",
+        "language": "vi",
+        "category_id": "viral_trends",
+        "kind": "rss",
+        "url": (
+            "https://news.google.com/rss/search?"
+            "q=(site:tiktok.com+OR+site:facebook.com)+(%22ch%C4%83m+s%C3%B3c+da%22+OR+%22peel+da%22+OR+%22tr%E1%BB%8B+n%C3%A1m%22+OR+skincare)+when:30d"
+            "&hl=vi-VN&gl=VN&ceid=VN:vi"
+        ),
+    },
 ]
 
 
@@ -231,7 +292,7 @@ def build_watchlist_feeds(keyword: str) -> List[FeedSource]:
 
 
 def build_research_feeds(query: str, region: str = "both") -> List[FeedSource]:
-    """Build targeted on-demand feeds (news, clinical, and customer discussions) for a treatment."""
+    """Build targeted on-demand feeds (news, clinical, customer voice, and YouTube/TikTok/Meta)."""
     from urllib.parse import quote_plus
 
     clean_q = query.strip()
@@ -240,6 +301,11 @@ def build_research_feeds(query: str, region: str = "both") -> List[FeedSource]:
         q_intl = quote_plus(f'"{clean_q}" (skincare OR dermatology OR aesthetic OR laser OR clinic) when:90d')
         q_customer_intl = quote_plus(
             f'"{clean_q}" (review OR "worth it" OR pain OR "side effects" OR cost OR reddit) when:180d'
+        )
+        q_yt_intl = quote_plus(f'site:youtube.com "{clean_q}" (skincare OR aesthetic OR treatment OR laser OR facial) when:180d')
+        q_tt_intl = quote_plus(f'site:tiktok.com "{clean_q}" (skincare OR beauty OR treatment OR review) when:180d')
+        q_meta_intl = quote_plus(
+            f'(site:instagram.com OR site:facebook.com) "{clean_q}" (skincare OR beauty OR clinic OR facial) when:180d'
         )
         q_pubmed = quote_plus(f"{clean_q}[Title/Abstract] AND (skin OR dermatology OR aesthetic OR facial)")
         feeds.append(
@@ -266,6 +332,39 @@ def build_research_feeds(query: str, region: str = "both") -> List[FeedSource]:
         )
         feeds.append(
             {
+                "id": "research_social_youtube_intl",
+                "name": f"YouTube & Shorts (Quốc tế) · {clean_q}",
+                "region": "intl",
+                "language": "en",
+                "category_id": "viral_trends",
+                "kind": "rss",
+                "url": f"https://news.google.com/rss/search?q={q_yt_intl}&hl=en-US&gl=US&ceid=US:en",
+            }
+        )
+        feeds.append(
+            {
+                "id": "research_social_tiktok_intl",
+                "name": f"TikTok (Quốc tế) · {clean_q}",
+                "region": "intl",
+                "language": "en",
+                "category_id": "viral_trends",
+                "kind": "rss",
+                "url": f"https://news.google.com/rss/search?q={q_tt_intl}&hl=en-US&gl=US&ceid=US:en",
+            }
+        )
+        feeds.append(
+            {
+                "id": "research_social_meta_intl",
+                "name": f"Instagram & Facebook (Quốc tế) · {clean_q}",
+                "region": "intl",
+                "language": "en",
+                "category_id": "viral_trends",
+                "kind": "rss",
+                "url": f"https://news.google.com/rss/search?q={q_meta_intl}&hl=en-US&gl=US&ceid=US:en",
+            }
+        )
+        feeds.append(
+            {
                 "id": "research_pubmed",
                 "name": f"PubMed Nghiên cứu · {clean_q}",
                 "region": "intl",
@@ -282,6 +381,11 @@ def build_research_feeds(query: str, region: str = "both") -> List[FeedSource]:
         q_vn = quote_plus(f'"{clean_q}" (da liễu OR thẩm mỹ OR làm đẹp OR chăm sóc da) when:90d')
         q_customer_vn = quote_plus(
             f'"{clean_q}" (review OR "có nên" OR "đau không" OR "biến chứng" OR "giá bao nhiêu") when:180d'
+        )
+        q_yt_vn = quote_plus(f'site:youtube.com "{clean_q}" (da OR "chăm sóc da" OR "thẩm mỹ" OR "làm đẹp") when:180d')
+        q_tt_vn = quote_plus(f'site:tiktok.com "{clean_q}" (da OR "làm đẹp" OR skincare OR review) when:180d')
+        q_meta_vn = quote_plus(
+            f'(site:facebook.com OR site:instagram.com) "{clean_q}" (da OR "làm đẹp" OR "thẩm mỹ" OR spa) when:180d'
         )
         feeds.append(
             {
@@ -303,6 +407,39 @@ def build_research_feeds(query: str, region: str = "both") -> List[FeedSource]:
                 "category_id": "safety_myths",
                 "kind": "rss",
                 "url": f"https://news.google.com/rss/search?q={q_customer_vn}&hl=vi-VN&gl=VN&ceid=VN:vi",
+            }
+        )
+        feeds.append(
+            {
+                "id": "research_social_youtube_vn",
+                "name": f"YouTube & Shorts (VN) · {clean_q}",
+                "region": "vn",
+                "language": "vi",
+                "category_id": "viral_trends",
+                "kind": "rss",
+                "url": f"https://news.google.com/rss/search?q={q_yt_vn}&hl=vi-VN&gl=VN&ceid=VN:vi",
+            }
+        )
+        feeds.append(
+            {
+                "id": "research_social_tiktok_vn",
+                "name": f"TikTok (VN) · {clean_q}",
+                "region": "vn",
+                "language": "vi",
+                "category_id": "viral_trends",
+                "kind": "rss",
+                "url": f"https://news.google.com/rss/search?q={q_tt_vn}&hl=vi-VN&gl=VN&ceid=VN:vi",
+            }
+        )
+        feeds.append(
+            {
+                "id": "research_social_meta_vn",
+                "name": f"Facebook & Instagram (VN) · {clean_q}",
+                "region": "vn",
+                "language": "vi",
+                "category_id": "viral_trends",
+                "kind": "rss",
+                "url": f"https://news.google.com/rss/search?q={q_meta_vn}&hl=vi-VN&gl=VN&ceid=VN:vi",
             }
         )
     return feeds

@@ -134,8 +134,24 @@ def build_video_brief(title: str, category_id: str, tags: List[str], source_name
     }
 
 
+def detect_platform(item: Dict[str, Any]) -> str:
+    """Identify whether an item came from YouTube, TikTok, Instagram, Facebook, or standard media."""
+    source = (item.get("source_name") or "").lower()
+    feed_id = (item.get("feed_id") or "").lower()
+    url = (item.get("url") or "").lower()
+    if "youtube" in source or "youtube" in feed_id or "yt_" in feed_id or "youtube.com" in url or "youtu.be" in url:
+        return "youtube"
+    if "tiktok" in source or "tiktok" in feed_id or "tiktok.com" in url:
+        return "tiktok"
+    if "instagram" in source or "instagram.com" in url:
+        return "instagram"
+    if "facebook" in source or "facebook.com" in url:
+        return "facebook"
+    return "article"
+
+
 def enrich_article(raw: Dict[str, Any]) -> Dict[str, Any]:
-    """Attach tags, refined category, video score, and video brief to a news item."""
+    """Attach tags, refined category, platform, video score, and video brief to a news item."""
     combined = f"{raw.get('title', '')} {raw.get('summary', '')}"
     tags = extract_tags(combined)
     category_id = classify_category(combined, raw.get("category_id", "treatments"), raw.get("region", "intl"))
@@ -144,6 +160,7 @@ def enrich_article(raw: Dict[str, Any]) -> Dict[str, Any]:
 
     enriched = dict(raw)
     enriched["category_id"] = category_id
+    enriched["platform"] = detect_platform(enriched)
     enriched["tags"] = tags
     enriched["video_score"] = score
     enriched["video_brief"] = brief
@@ -312,6 +329,26 @@ def build_treatment_intelligence(query: str, articles: List[Dict[str, Any]], reg
         ],
     }
 
+    # 4. Social media video & post signals (YouTube / Shorts, TikTok, Instagram, Facebook)
+    yt_items = [a for a in articles if a.get("platform") == "youtube"]
+    tt_items = [a for a in articles if a.get("platform") == "tiktok"]
+    meta_items = [a for a in articles if a.get("platform") in ("instagram", "facebook")]
+    social_pool = yt_items[:2] + tt_items[:2] + meta_items[:2]
+    social_summary = {
+        "youtube_count": len(yt_items),
+        "tiktok_count": len(tt_items),
+        "meta_count": len(meta_items),
+        "highlights": [
+            {
+                "platform": a.get("platform", "social"),
+                "title": a["title"],
+                "url": a["url"],
+                "source": a["source_name"],
+            }
+            for a in social_pool[:5]
+        ],
+    }
+
     # 4. Six ready-to-film Video Content Pillars
     top_hot_label = hot_topics[0]["topic"] if hot_topics else f"xu hướng mới về {q}"
     first_ref = articles[0]["title"] if articles else q
@@ -432,5 +469,6 @@ def build_treatment_intelligence(query: str, articles: List[Dict[str, Any]], reg
         "hot_topics": hot_topics[:4],
         "global_summary": global_summary,
         "customer_summary": customer_summary,
+        "social_summary": social_summary,
         "content_pillars": content_pillars,
     }
