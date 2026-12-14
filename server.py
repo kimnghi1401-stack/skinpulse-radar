@@ -26,7 +26,7 @@ from feeds_config import (
     build_research_feeds,
     build_watchlist_feeds,
 )
-from video_analyzer import enrich_article
+from video_analyzer import build_treatment_intelligence, enrich_article
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -372,7 +372,7 @@ class NewsStore:
                 self._refreshing = False
 
     def research_treatment(self, query: str, region: str = "both") -> Dict[str, Any]:
-        """Run an on-demand live research query for a specific skincare treatment."""
+        """Run an on-demand live research query and return synthesized content intelligence."""
         clean_q = query.strip()
         if not clean_q:
             raise ValueError("Vui lòng nhập tên liệu trình hoặc hoạt chất cần research.")
@@ -380,9 +380,11 @@ class NewsStore:
             region = "both"
         feeds = build_research_feeds(clean_q, region=region)
         articles, statuses = collect_and_dedupe_feeds(feeds)
+        intelligence = build_treatment_intelligence(clean_q, articles, region=region)
         return {
             "query": clean_q,
             "region": region,
+            "intelligence": intelligence,
             "articles": articles,
             "sources_status": statuses,
         }

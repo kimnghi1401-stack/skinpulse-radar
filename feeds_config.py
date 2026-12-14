@@ -231,13 +231,16 @@ def build_watchlist_feeds(keyword: str) -> List[FeedSource]:
 
 
 def build_research_feeds(query: str, region: str = "both") -> List[FeedSource]:
-    """Build targeted on-demand feeds for deep-researching a specific treatment."""
+    """Build targeted on-demand feeds (news, clinical, and customer discussions) for a treatment."""
     from urllib.parse import quote_plus
 
     clean_q = query.strip()
     feeds: List[FeedSource] = []
     if region in ("both", "intl"):
         q_intl = quote_plus(f'"{clean_q}" (skincare OR dermatology OR aesthetic OR laser OR clinic) when:90d')
+        q_customer_intl = quote_plus(
+            f'"{clean_q}" (review OR "worth it" OR pain OR "side effects" OR cost OR reddit) when:180d'
+        )
         q_pubmed = quote_plus(f"{clean_q}[Title/Abstract] AND (skin OR dermatology OR aesthetic OR facial)")
         feeds.append(
             {
@@ -248,6 +251,17 @@ def build_research_feeds(query: str, region: str = "both") -> List[FeedSource]:
                 "category_id": "treatments",
                 "kind": "rss",
                 "url": f"https://news.google.com/rss/search?q={q_intl}&hl=en-US&gl=US&ceid=US:en",
+            }
+        )
+        feeds.append(
+            {
+                "id": "research_customer_intl",
+                "name": f"Phản hồi & Review Quốc tế · {clean_q}",
+                "region": "intl",
+                "language": "en",
+                "category_id": "safety_myths",
+                "kind": "rss",
+                "url": f"https://news.google.com/rss/search?q={q_customer_intl}&hl=en-US&gl=US&ceid=US:en",
             }
         )
         feeds.append(
@@ -266,6 +280,9 @@ def build_research_feeds(query: str, region: str = "both") -> List[FeedSource]:
         )
     if region in ("both", "vn"):
         q_vn = quote_plus(f'"{clean_q}" (da liễu OR thẩm mỹ OR làm đẹp OR chăm sóc da) when:90d')
+        q_customer_vn = quote_plus(
+            f'"{clean_q}" (review OR "có nên" OR "đau không" OR "biến chứng" OR "giá bao nhiêu") when:180d'
+        )
         feeds.append(
             {
                 "id": "research_gnews_vn",
@@ -275,6 +292,17 @@ def build_research_feeds(query: str, region: str = "both") -> List[FeedSource]:
                 "category_id": "treatments",
                 "kind": "rss",
                 "url": f"https://news.google.com/rss/search?q={q_vn}&hl=vi-VN&gl=VN&ceid=VN:vi",
+            }
+        )
+        feeds.append(
+            {
+                "id": "research_customer_vn",
+                "name": f"Khách hàng & Review VN · {clean_q}",
+                "region": "vn",
+                "language": "vi",
+                "category_id": "safety_myths",
+                "kind": "rss",
+                "url": f"https://news.google.com/rss/search?q={q_customer_vn}&hl=vi-VN&gl=VN&ceid=VN:vi",
             }
         )
     return feeds
