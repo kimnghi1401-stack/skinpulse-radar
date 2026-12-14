@@ -65,6 +65,104 @@ const els = {
   toast: document.getElementById("toast"),
 };
 
+const LOCAL_STORAGE_KEY = "skinpulse_radar_prefs_v1";
+
+function loadLocalPrefs() {
+  try {
+    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLocalPrefs() {
+  try {
+    localStorage.setItem(
+      LOCAL_STORAGE_KEY,
+      JSON.stringify({
+        savedIdeas: state.savedIdeas,
+        watchlist: state.watchlist,
+        dailyHour: state.dailyHour,
+      })
+    );
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+async function syncLocalPrefsToServer(serverPayload) {
+  const local = loadLocalPrefs();
+  if (!local) {
+    saveLocalPrefs();
+    return;
+  }
+
+  let needRefresh = false;
+
+  // Restore saved ideas if server memory reset after Render sleep
+  if (Array.isArray(local.savedIdeas) && local.savedIdeas.length > 0) {
+    const serverIds = new Set((serverPayload.saved_ideas || []).map((i) => i.id));
+    const missing = local.savedIdeas.filter((i) => i && i.id && !serverIds.has(i.id));
+    for (const idea of missing) {
+      try {
+        await api("/api/ideas", { method: "POST", body: JSON.stringify(idea) });
+        if (idea.status !== "idea" || idea.notes) {
+          await api(`/api/ideas/${encodeURIComponent(idea.id)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ status: idea.status, notes: idea.notes || "" }),
+          });
+        }
+      } catch {
+        // Keep local copy even if sync request fails
+      }
+    }
+    const mergedMap = new Map();
+    for (const item of [...local.savedIdeas, ...(serverPayload.saved_ideas || [])]) {
+      if (item && item.id && !mergedMap.has(item.id)) mergedMap.set(item.id, item);
+    }
+    state.savedIdeas = Array.from(mergedMap.values());
+  }
+
+  // Restore custom watchlist if server reset to defaults
+  if (Array.isArray(local.watchlist)) {
+    const serverSet = new Set((serverPayload.watchlist || []).map((k) => k.toLowerCase()));
+    const localSet = new Set(local.watchlist.map((k) => k.toLowerCase()));
+    const sameWatchlist =
+      serverSet.size === localSet.size && [...localSet].every((k) => serverSet.has(k));
+
+    if (!sameWatchlist) {
+      for (const kw of serverPayload.watchlist || []) {
+        if (!localSet.has(kw.toLowerCase())) {
+          await api(`/api/watchlist/${encodeURIComponent(kw)}`, { method: "DELETE" }).catch(() => {});
+          needRefresh = true;
+        }
+      }
+      for (const kw of local.watchlist) {
+        if (!serverSet.has(kw.toLowerCase())) {
+          await api("/api/watchlist", { method: "POST", body: JSON.stringify({ keyword: kw }) }).catch(() => {});
+          needRefresh = true;
+        }
+      }
+      state.watchlist = [...local.watchlist];
+    }
+  }
+
+  if (local.dailyHour && local.dailyHour !== serverPayload.daily_hour) {
+    await api("/api/settings", {
+      method: "POST",
+      body: JSON.stringify({ daily_hour: local.dailyHour }),
+    }).catch(() => {});
+    state.dailyHour = local.dailyHour;
+    els.dailyHourInput.value = local.dailyHour;
+  }
+
+  saveLocalPrefs();
+  if (needRefresh && state.articles.length > 0) {
+    await refreshNews();
+  }
+}
+
 function escapeHtml(text) {
   const div = document.createElement("div");
   div.textContent = text ?? "";
@@ -544,6 +642,7 @@ function bindEvents() {
       body: JSON.stringify({ keyword: kw }),
     });
     state.watchlist = res.watchlist;
+    saveLocalPrefs();
     renderWatchlist();
     showToast(`Đã thêm "${kw}" vào danh sách theo dõi hằng ngày!`);
   });
@@ -591,6 +690,7 @@ function bindEvents() {
         body: JSON.stringify({ daily_hour: els.dailyHourInput.value }),
       });
       state.dailyHour = res.daily_hour;
+      saveLocalPrefs();
       showToast(`Đã đặt lịch cập nhật mỗi ngày lúc ${res.daily_hour}`);
     } catch (err) {
       showToast(err.message);
@@ -615,6 +715,7 @@ function bindEvents() {
           }),
         });
         state.savedIdeas = res.saved_ideas;
+        saveLocalPrefs();
         renderNews();
         renderIdeas();
         showToast("Đã lưu vào Kho Ý Tưởng Video");
@@ -643,12 +744,23 @@ function bindEvents() {
     const statusSel = e.target.closest("[data-idea-status]");
     if (statusSel) {
       const id = statusSel.dataset.ideaStatus;
-      await api(`/api/ideas/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        body: JSON.stringify({ status: statusSel.value }),
-      });
       const target = state.savedIdeas.find((i) => i.id === id);
       if (target) target.status = statusSel.value;
+      saveLocalPrefs();
+      try {
+        await api(`/api/ideas/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: statusSel.value }),
+        });
+      } catch {
+        if (target) {
+          await api("/api/ideas", { method: "POST", body: JSON.stringify(target) }).catch(() => {});
+          await api(`/api/ideas/${encodeURIComponent(id)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ status: statusSel.value }),
+          }).catch(() => {});
+        }
+      }
       renderIdeas();
       showToast("Đã cập nhật tiến độ video");
       return;
@@ -657,12 +769,13 @@ function bindEvents() {
     const noteInput = e.target.closest("[data-idea-note]");
     if (noteInput) {
       const id = noteInput.dataset.ideaNote;
+      const target = state.savedIdeas.find((i) => i.id === id);
+      if (target) target.notes = noteInput.value;
+      saveLocalPrefs();
       await api(`/api/ideas/${encodeURIComponent(id)}`, {
         method: "PATCH",
         body: JSON.stringify({ notes: noteInput.value }),
-      });
-      const target = state.savedIdeas.find((i) => i.id === id);
-      if (target) target.notes = noteInput.value;
+      }).catch(() => {});
       renderIdeas();
       showToast("Đã lưu ghi chú");
     }
@@ -672,8 +785,9 @@ function bindEvents() {
     const rmBtn = e.target.closest(".remove-idea-btn");
     if (!rmBtn) return;
     const id = rmBtn.dataset.ideaId;
-    await api(`/api/ideas/${encodeURIComponent(id)}`, { method: "DELETE" });
     state.savedIdeas = state.savedIdeas.filter((i) => i.id !== id);
+    saveLocalPrefs();
+    await api(`/api/ideas/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
     renderNews();
     renderIdeas();
     showToast("Đã xóa khỏi Kho Ý Tưởng");
@@ -693,6 +807,7 @@ function bindEvents() {
       body: JSON.stringify({ keyword: kw }),
     });
     state.watchlist = res.watchlist;
+    saveLocalPrefs();
     els.watchlistInput.value = "";
     renderWatchlist();
     showToast(`Đã thêm "${kw}". Bấm "Cập nhật tin ngay" để tải tin theo từ khóa này.`);
@@ -704,6 +819,7 @@ function bindEvents() {
     const kw = btn.dataset.removeKw;
     const res = await api(`/api/watchlist/${encodeURIComponent(kw)}`, { method: "DELETE" });
     state.watchlist = res.watchlist;
+    saveLocalPrefs();
     renderWatchlist();
   });
 }
@@ -713,6 +829,7 @@ async function init() {
   try {
     const payload = await api("/api/news");
     applyPayload(payload);
+    await syncLocalPrefsToServer(payload);
     renderAll();
     if (!state.lastUpdatedIso && !state.autoTriedFirstFetch) {
       state.autoTriedFirstFetch = true;
