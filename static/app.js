@@ -3,7 +3,6 @@ const state = {
   articles: [],
   sourcesStatus: [],
   savedIdeas: [],
-  watchlist: [],
   lastUpdatedIso: null,
   dailyHour: "07:30",
   selectedMarket: null, // null = Landing Gate | "intl" | "vn" | "all"
@@ -13,7 +12,6 @@ const state = {
   platform: "all",
   sort: "newest",
   search: "",
-  focusOnly: false,
   activeResearch: null,
   showResearchRefs: false,
   autoTriedFirstFetch: false,
@@ -21,12 +19,17 @@ const state = {
 
 const els = {
   marketGate: document.getElementById("marketGate"),
+  detailHero: document.getElementById("detailHero"),
+  landingShowcase: document.getElementById("landingShowcase"),
   detailWorkspace: document.getElementById("detailWorkspace"),
   gateCountIntl: document.getElementById("gateCountIntl"),
   gateCountVn: document.getElementById("gateCountVn"),
   gateCountAll: document.getElementById("gateCountAll"),
   enterAllMarketsBtn: document.getElementById("enterAllMarketsBtn"),
   backToMarketsBtn: document.getElementById("backToMarketsBtn"),
+  navMarketBtn: document.getElementById("navMarketBtn"),
+  brandHomeBtn: document.getElementById("brandHomeBtn"),
+  scrollTopBtn: document.getElementById("scrollTopBtn"),
   activeMarketBadge: document.getElementById("activeMarketBadge"),
   activeMarketTitle: document.getElementById("activeMarketTitle"),
   researchForm: document.getElementById("researchForm"),
@@ -34,12 +37,12 @@ const els = {
   researchRegion: document.getElementById("researchRegion"),
   researchBtn: document.getElementById("researchBtn"),
   quickResearchPills: document.getElementById("quickResearchPills"),
-  researchActions: document.getElementById("researchActions"),
-  pinWatchlistBtn: document.getElementById("pinWatchlistBtn"),
   exitResearchBtn: document.getElementById("exitResearchBtn"),
-  focusModeBtn: document.getElementById("focusModeBtn"),
+  intelligenceSummaryBand: document.getElementById("intelligenceSummaryBand"),
+  dailyCategoryBand: document.getElementById("dailyCategoryBand"),
+  categoryHeading: document.getElementById("categoryHeading"),
+  categorySubtext: document.getElementById("categorySubtext"),
   categoryTabs: document.getElementById("categoryTabs"),
-  categoryBanner: document.getElementById("categoryBanner"),
   timeFilters: document.getElementById("timeFilters"),
   platformFilters: document.getElementById("platformFilters"),
   sortSelect: document.getElementById("sortSelect"),
@@ -47,7 +50,7 @@ const els = {
   feedTitle: document.getElementById("feedTitle"),
   feedCount: document.getElementById("feedCount"),
   offlineNotice: document.getElementById("offlineNotice"),
-  intelligencePanel: document.getElementById("intelligencePanel"),
+  pillarsShowcase: document.getElementById("pillarsShowcase"),
   refsToggleBar: document.getElementById("refsToggleBar"),
   toggleRefsBtn: document.getElementById("toggleRefsBtn"),
   newsList: document.getElementById("newsList"),
@@ -60,10 +63,6 @@ const els = {
   ideasDrawer: document.getElementById("ideasDrawer"),
   ideasDrawerBackdrop: document.getElementById("ideasDrawerBackdrop"),
   drawerIdeasList: document.getElementById("drawerIdeasList"),
-  watchlistForm: document.getElementById("watchlistForm"),
-  watchlistInput: document.getElementById("watchlistInput"),
-  watchlistTags: document.getElementById("watchlistTags"),
-  sourcesList: document.getElementById("sourcesList"),
   lastUpdatedText: document.getElementById("lastUpdatedText"),
   refreshBtn: document.getElementById("refreshBtn"),
   dailyHourInput: document.getElementById("dailyHourInput"),
@@ -88,7 +87,6 @@ function saveLocalPrefs() {
       LOCAL_STORAGE_KEY,
       JSON.stringify({
         savedIdeas: state.savedIdeas,
-        watchlist: state.watchlist,
         dailyHour: state.dailyHour,
       })
     );
@@ -104,9 +102,6 @@ async function syncLocalPrefsToServer(serverPayload) {
     return;
   }
 
-  let needRefresh = false;
-
-  // Restore saved ideas if server memory reset after Render sleep
   if (Array.isArray(local.savedIdeas) && local.savedIdeas.length > 0) {
     const serverIds = new Set((serverPayload.saved_ideas || []).map((i) => i.id));
     const missing = local.savedIdeas.filter((i) => i && i.id && !serverIds.has(i.id));
@@ -120,7 +115,7 @@ async function syncLocalPrefsToServer(serverPayload) {
           });
         }
       } catch {
-        // Keep local copy even if sync request fails
+        // Keep local copy even if sync fails
       }
     }
     const mergedMap = new Map();
@@ -128,30 +123,6 @@ async function syncLocalPrefsToServer(serverPayload) {
       if (item && item.id && !mergedMap.has(item.id)) mergedMap.set(item.id, item);
     }
     state.savedIdeas = Array.from(mergedMap.values());
-  }
-
-  // Restore custom watchlist if server reset to defaults
-  if (Array.isArray(local.watchlist)) {
-    const serverSet = new Set((serverPayload.watchlist || []).map((k) => k.toLowerCase()));
-    const localSet = new Set(local.watchlist.map((k) => k.toLowerCase()));
-    const sameWatchlist =
-      serverSet.size === localSet.size && [...localSet].every((k) => serverSet.has(k));
-
-    if (!sameWatchlist) {
-      for (const kw of serverPayload.watchlist || []) {
-        if (!localSet.has(kw.toLowerCase())) {
-          await api(`/api/watchlist/${encodeURIComponent(kw)}`, { method: "DELETE" }).catch(() => {});
-          needRefresh = true;
-        }
-      }
-      for (const kw of local.watchlist) {
-        if (!serverSet.has(kw.toLowerCase())) {
-          await api("/api/watchlist", { method: "POST", body: JSON.stringify({ keyword: kw }) }).catch(() => {});
-          needRefresh = true;
-        }
-      }
-      state.watchlist = [...local.watchlist];
-    }
   }
 
   if (local.dailyHour && local.dailyHour !== serverPayload.daily_hour) {
@@ -164,9 +135,6 @@ async function syncLocalPrefsToServer(serverPayload) {
   }
 
   saveLocalPrefs();
-  if (needRefresh && state.articles.length > 0) {
-    await refreshNews();
-  }
 }
 
 function escapeHtml(text) {
@@ -194,7 +162,7 @@ function formatRelativeTime(ts) {
 }
 
 function formatUpdatedLabel(iso) {
-  if (!iso) return "Chưa cập nhật hôm nay";
+  if (!iso) return "Chưa cập nhật";
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) return iso;
   return `Cập nhật: ${dt.toLocaleString("vi-VN", {
@@ -222,7 +190,6 @@ function applyPayload(payload) {
   state.articles = payload.articles || [];
   state.sourcesStatus = payload.sources_status || [];
   state.savedIdeas = payload.saved_ideas || [];
-  state.watchlist = payload.watchlist || [];
   state.lastUpdatedIso = payload.last_updated_iso || null;
   state.dailyHour = payload.daily_hour || "07:30";
   els.dailyHourInput.value = state.dailyHour;
@@ -239,17 +206,10 @@ function getFilteredArticles() {
   const nowSec = Math.floor(Date.now() / 1000);
   const query = state.search.trim().toLowerCase();
   const baseArticles = getMarketArticles();
-  const watchTerms = state.watchlist.map((w) => w.trim().toLowerCase()).filter(Boolean);
 
   const list = baseArticles.filter((art) => {
     if (!state.activeResearch && state.activeCategory !== "all" && art.category_id !== state.activeCategory) {
       return false;
-    }
-    if (!state.activeResearch && state.focusOnly) {
-      const hayWatch = `${art.title} ${art.summary} ${art.feed_name || ""} ${(art.tags || []).join(" ")}`.toLowerCase();
-      const fromWatchFeed = String(art.feed_id || "").startsWith("watch_");
-      const matchesWatchTerm = watchTerms.some((kw) => hayWatch.includes(kw));
-      if (!fromWatchFeed && !matchesWatchTerm) return false;
     }
     if (state.platform === "social") {
       if (!["youtube", "tiktok", "instagram", "facebook"].includes(art.platform)) return false;
@@ -284,6 +244,8 @@ function renderMarketGate() {
 
   const inDetail = Boolean(state.selectedMarket);
   els.marketGate.classList.toggle("hidden", inDetail);
+  els.landingShowcase.classList.toggle("hidden", inDetail);
+  els.detailHero.classList.toggle("hidden", !inDetail);
   els.detailWorkspace.classList.toggle("hidden", !inDetail);
 
   if (!inDetail) return;
@@ -328,49 +290,33 @@ function renderCategories() {
   els.categoryTabs.innerHTML = tabs.join("");
 
   if (state.activeResearch) {
-    els.researchActions.classList.remove("hidden");
-    els.feedTitle.textContent = `Kết quả Research: "${state.activeResearch.query}"`;
+    els.exitResearchBtn.classList.remove("hidden");
+    els.feedTitle.textContent = `6 Ý TƯỞNG CONTENT: "${state.activeResearch.query.toUpperCase()}"`;
   } else {
-    els.researchActions.classList.add("hidden");
+    els.exitResearchBtn.classList.add("hidden");
   }
 
+  const marketName =
+    state.selectedMarket === "intl"
+      ? "Thị trường Quốc tế"
+      : state.selectedMarket === "vn"
+        ? "Thị trường Việt Nam"
+        : "Quốc tế & Việt Nam";
+
   if (state.activeCategory === "all") {
-    const marketName =
-      state.selectedMarket === "intl"
-        ? "Thị trường Quốc tế"
-        : state.selectedMarket === "vn"
-          ? "Thị trường Việt Nam"
-          : "Quốc tế & Việt Nam";
-    els.categoryBanner.innerHTML = `
-      <div>
-        <h2>5 nhóm tin chiến lược tại ${escapeHtml(marketName)}</h2>
-        <p>Chọn từng chuyên mục phía trên để lọc nhanh theo mục tiêu làm video: kéo khách liệu trình, xây uy tín khoa học, bắt trend hay hook cảnh báo.</p>
-      </div>
-      <div class="format-pills">
-        <span class="format-pill">Reels / TikTok 30–60s</span>
-        <span class="format-pill">YouTube Shorts</span>
-        <span class="format-pill">Cập nhật hằng ngày</span>
-      </div>
-    `;
+    els.categoryHeading.innerHTML = `5 CHUYÊN MỤC<br />TẠI ${escapeHtml(marketName.toUpperCase())}`;
+    els.categorySubtext.textContent =
+      "Chọn từng chuyên mục bên cạnh để lọc nhanh theo mục tiêu làm video: kéo khách liệu trình, xây uy tín khoa học, bắt trend hay hook cảnh báo.";
     if (!state.activeResearch) {
-      els.feedTitle.textContent = state.focusOnly
-        ? `Liệu trình của tôi · ${marketName}`
-        : `Bản tin ${marketName}`;
+      els.feedTitle.textContent = `BẢN TIN ${marketName.toUpperCase()}`;
     }
   } else {
     const cat = state.categories.find((c) => c.id === state.activeCategory);
     if (cat) {
-      els.categoryBanner.innerHTML = `
-        <div>
-          <h2>${escapeHtml(cat.name)}</h2>
-          <p>${escapeHtml(cat.description)} <strong>Giá trị:</strong> ${escapeHtml(cat.why_it_matters)}</p>
-        </div>
-        <div class="format-pills">
-          ${cat.video_formats.map((f) => `<span class="format-pill">${escapeHtml(f)}</span>`).join("")}
-        </div>
-      `;
+      els.categoryHeading.textContent = cat.name.toUpperCase();
+      els.categorySubtext.textContent = `${cat.description} Giá trị: ${cat.why_it_matters}`;
       if (!state.activeResearch) {
-        els.feedTitle.textContent = cat.name;
+        els.feedTitle.textContent = cat.name.toUpperCase();
       }
     }
   }
@@ -385,9 +331,14 @@ function platformBadgeHtml(platform) {
 }
 
 function renderIntelligence() {
-  if (!state.activeResearch || !state.activeResearch.intelligence) {
-    els.intelligencePanel.classList.add("hidden");
-    els.intelligencePanel.innerHTML = "";
+  const isResearch = Boolean(state.activeResearch && state.activeResearch.intelligence);
+  els.dailyCategoryBand.classList.toggle("hidden", isResearch);
+  els.intelligenceSummaryBand.classList.toggle("hidden", !isResearch);
+  els.pillarsShowcase.classList.toggle("hidden", !isResearch);
+
+  if (!isResearch) {
+    els.intelligenceSummaryBand.innerHTML = "";
+    els.pillarsShowcase.innerHTML = "";
     els.refsToggleBar.classList.add("hidden");
     els.newsList.classList.remove("hidden");
     return;
@@ -445,6 +396,34 @@ function renderIntelligence() {
     )
     .join("");
 
+  els.intelligenceSummaryBand.innerHTML = `
+    <div class="intel-grid">
+      <div class="intel-card">
+        <h3>1. Vấn đề đang HOT về ${escapeHtml(intel.query)}</h3>
+        <ul class="intel-list">${hotItems || "<li>Chưa đủ dữ liệu nổi bật.</li>"}</ul>
+      </div>
+
+      <div class="intel-card">
+        <h3>2. Thế giới đang quan tâm gì?</h3>
+        <p class="muted-text" style="margin:0 0 8px;">${escapeHtml(gs.headline_takeaway || "")}</p>
+        <ul class="intel-list">${globalItems || "<li>Chưa có bài quốc tế khớp bộ lọc.</li>"}</ul>
+      </div>
+
+      <div class="intel-card">
+        <h3>3. Khách hàng đang nói &amp; lo gì?</h3>
+        <ul class="intel-list">${concernItems || "<li>Chưa ghi nhận thắc mắc nổi bật.</li>"}</ul>
+      </div>
+
+      <div class="intel-card">
+        <h3>4. YouTube / TikTok / Meta đang đăng gì?</h3>
+        <p class="muted-text" style="margin:0 0 8px;">
+          Dữ liệu công khai: <strong>${ss.youtube_count || 0}</strong> YouTube · <strong>${ss.tiktok_count || 0}</strong> TikTok · <strong>${ss.meta_count || 0}</strong> Facebook/IG
+        </p>
+        <ul class="intel-list">${socialItems || "<li>Chưa có bài mạng xã hội công khai khớp từ khóa này.</li>"}</ul>
+      </div>
+    </div>
+  `;
+
   const savedSet = new Set(state.savedIdeas.map((i) => i.id));
   const pillarCards = (intel.content_pillars || [])
     .map((p) => {
@@ -472,11 +451,11 @@ function renderIntelligence() {
           </div>
 
           <div class="pillar-actions">
-            <button class="btn btn-secondary btn-sm save-pillar-btn" data-pillar-id="${escapeHtml(p.id)}" type="button" ${isSaved ? "disabled" : ""}>
-              ${isSaved ? "Đã lưu vào Kho Ý Tưởng" : "+ Lưu Content này"}
+            <button class="pill-btn pill-btn-rose save-pillar-btn" data-pillar-id="${escapeHtml(p.id)}" type="button" ${isSaved ? "disabled" : ""}>
+              ${isSaved ? "Đã lưu vào Kho Ý Tưởng" : "+ Lưu Content"}
             </button>
-            <button class="btn btn-ghost btn-sm copy-pillar-btn" data-pillar-id="${escapeHtml(p.id)}" type="button">
-              Copy Toàn bộ Kịch bản
+            <button class="pill-btn pill-btn-ghost copy-pillar-btn" data-pillar-id="${escapeHtml(p.id)}" type="button">
+              Copy Kịch bản
             </button>
           </div>
         </article>
@@ -484,40 +463,7 @@ function renderIntelligence() {
     })
     .join("");
 
-  els.intelligencePanel.classList.remove("hidden");
-  els.intelligencePanel.innerHTML = `
-    <div class="intel-grid">
-      <div class="intel-card">
-        <h3>1. Vấn đề đang HOT về ${escapeHtml(intel.query)}</h3>
-        <ul class="intel-list">${hotItems || "<li>Chưa đủ dữ liệu nổi bật.</li>"}</ul>
-      </div>
-
-      <div class="intel-card">
-        <h3>2. Thế giới đang quan tâm gì?</h3>
-        <p class="panel-desc" style="margin-bottom:8px;">${escapeHtml(gs.headline_takeaway || "")}</p>
-        <ul class="intel-list">${globalItems || "<li>Chưa có bài quốc tế khớp bộ lọc.</li>"}</ul>
-      </div>
-
-      <div class="intel-card intel-clay">
-        <h3>3. Khách hàng đang nói &amp; lo gì?</h3>
-        <ul class="intel-list">${concernItems || "<li>Chưa ghi nhận thắc mắc nổi bật.</li>"}</ul>
-      </div>
-
-      <div class="intel-card intel-clay">
-        <h3>4. YouTube / TikTok / Meta đang đăng gì?</h3>
-        <p class="panel-desc" style="margin-bottom:8px;">
-          Tìm thấy trong dữ liệu công khai: <strong>${ss.youtube_count || 0}</strong> YouTube · <strong>${ss.tiktok_count || 0}</strong> TikTok · <strong>${ss.meta_count || 0}</strong> Facebook/IG
-        </p>
-        <ul class="intel-list">${socialItems || "<li>Chưa có bài mạng xã hội công khai khớp từ khóa này.</li>"}</ul>
-      </div>
-    </div>
-
-    <div class="pillars-section-head">
-      <h3>6 Mục Ý Tưởng Content Sẵn Quay cho "${escapeHtml(intel.query)}"</h3>
-      <span class="count-pill">Bấm Lưu hoặc Copy để quay ngay</span>
-    </div>
-    <div class="pillar-grid">${pillarCards}</div>
-  `;
+  els.pillarsShowcase.innerHTML = `<div class="pillar-grid">${pillarCards}</div>`;
 
   const refCount = getFilteredArticles().length;
   els.refsToggleBar.classList.remove("hidden");
@@ -536,10 +482,6 @@ function renderNews() {
     els.offlineNotice.classList.remove("hidden");
     els.offlineNotice.textContent =
       "Hiện chưa kéo được tin mới từ internet (có thể máy đang offline hoặc nguồn tạm gián đoạn). Hãy kiểm tra mạng và bấm 'Cập nhật tin ngay'.";
-  } else if (failedSources.length > 0 && failedSources.length === state.sourcesStatus.length) {
-    els.offlineNotice.classList.remove("hidden");
-    els.offlineNotice.textContent =
-      "Không kết nối được nguồn tin mới trong lần tải vừa rồi — đang hiển thị dữ liệu đã lưu trước đó.";
   } else {
     els.offlineNotice.classList.add("hidden");
   }
@@ -585,23 +527,21 @@ function renderNews() {
           ${tagsHtml ? `<div class="tag-row">${tagsHtml}</div>` : ""}
 
           <div class="video-box">
-            <div class="video-box-head">
-              <span>Đề xuất làm video: ${escapeHtml(brief.format || "Explainer")}</span>
-            </div>
+            <div class="video-box-head">${escapeHtml(brief.format || "Explainer")}</div>
             <p><strong>Hook 3s:</strong> ${escapeHtml(brief.hook || "")}</p>
-            <p><strong>Cảnh quay (Visual):</strong> ${escapeHtml(brief.visual || "")}</p>
+            <p><strong>Visual:</strong> ${escapeHtml(brief.visual || "")}</p>
             <p><strong>CTA:</strong> ${escapeHtml(brief.cta || "")}</p>
           </div>
 
           <div class="card-actions">
-            <button class="btn btn-secondary btn-sm save-idea-btn" data-id="${escapeHtml(art.id)}" type="button" ${isSaved ? "disabled" : ""}>
-              ${isSaved ? "Đã lưu vào Kho Ý Tưởng" : "+ Lưu làm Video"}
+            <button class="pill-btn pill-btn-rose save-idea-btn" data-id="${escapeHtml(art.id)}" type="button" ${isSaved ? "disabled" : ""}>
+              ${isSaved ? "Đã lưu" : "+ Lưu làm Video"}
             </button>
-            <button class="btn btn-ghost btn-sm copy-prompt-btn" data-id="${escapeHtml(art.id)}" type="button">
-              Copy Prompt Kịch bản
+            <button class="pill-btn pill-btn-ghost copy-prompt-btn" data-id="${escapeHtml(art.id)}" type="button">
+              Copy Prompt
             </button>
-            <a class="btn btn-ghost btn-sm" href="${escapeHtml(art.url)}" target="_blank" rel="noopener noreferrer">
-              Mở bài gốc ↗
+            <a class="pill-btn pill-btn-ghost" style="text-decoration:none;" href="${escapeHtml(art.url)}" target="_blank" rel="noopener noreferrer">
+              Đọc gốc ↗
             </a>
           </div>
         </article>
@@ -618,7 +558,7 @@ function renderIdeas() {
 
   const html =
     state.savedIdeas.length === 0
-      ? `<p class="panel-desc">Chưa có ý tưởng nào được lưu. Bấm <strong>+ Lưu làm Video</strong> ở bất kỳ tin nào.</p>`
+      ? `<p class="muted-text" style="grid-column:1/-1; color:#2b1521;">Chưa có ý tưởng nào được lưu. Bấm <strong>+ Lưu Content</strong> hoặc <strong>+ Lưu làm Video</strong> ở bất kỳ thẻ nào phía trên.</p>`
       : state.savedIdeas
           .map(
             (idea) => `
@@ -634,7 +574,7 @@ function renderIdeas() {
             <option value="filming" ${idea.status === "filming" ? "selected" : ""}>Đang quay</option>
             <option value="published" ${idea.status === "published" ? "selected" : ""}>Đã đăng</option>
           </select>
-          <button class="btn btn-ghost btn-sm remove-idea-btn" data-idea-id="${escapeHtml(idea.id)}" type="button">Xóa</button>
+          <button class="pill-btn pill-btn-ghost remove-idea-btn" data-idea-id="${escapeHtml(idea.id)}" type="button">Xóa</button>
         </div>
       </div>
     `
@@ -650,41 +590,6 @@ function toggleIdeasDrawer(open) {
   els.ideasDrawerBackdrop.classList.toggle("hidden", !open);
 }
 
-function renderWatchlist() {
-  if (state.watchlist.length === 0) {
-    els.watchlistTags.innerHTML = `<span class="panel-desc">Chưa có từ khóa riêng.</span>`;
-    return;
-  }
-  els.watchlistTags.innerHTML = state.watchlist
-    .map(
-      (kw) => `<span class="watch-chip">${escapeHtml(kw)} <button type="button" data-remove-kw="${escapeHtml(kw)}" aria-label="Xóa ${escapeHtml(kw)}">×</button></span>`
-    )
-    .join("");
-}
-
-function renderSources() {
-  const list =
-    state.selectedMarket && state.selectedMarket !== "all"
-      ? state.sourcesStatus.filter((s) => s.region === state.selectedMarket)
-      : state.sourcesStatus;
-  if (list.length === 0) {
-    els.sourcesList.innerHTML = `<span class="panel-desc">Chưa có dữ liệu kiểm tra nguồn.</span>`;
-    return;
-  }
-  els.sourcesList.innerHTML = list
-    .map(
-      (s) => `
-      <div class="source-row">
-        <span>${escapeHtml(s.name)}</span>
-        <span class="${s.status === "ok" ? "status-ok" : "status-err"}" title="${escapeHtml(s.error || "")}">
-          ${s.status === "ok" ? `${s.count} tin` : "Lỗi"}
-        </span>
-      </div>
-    `
-    )
-    .join("");
-}
-
 function renderAll() {
   renderMarketGate();
   renderIdeas();
@@ -692,8 +597,6 @@ function renderAll() {
     renderCategories();
     renderIntelligence();
     renderNews();
-    renderWatchlist();
-    renderSources();
   }
 }
 
@@ -702,6 +605,7 @@ function enterMarket(region) {
   state.region = region;
   state.activeCategory = "all";
   state.activeResearch = null;
+  state.showResearchRefs = false;
   els.researchRegion.value = region === "all" ? "both" : region;
   renderAll();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -748,6 +652,7 @@ async function refreshNews() {
   try {
     const payload = await api("/api/refresh", { method: "POST", body: "{}" });
     applyPayload(payload);
+    await syncLocalPrefsToServer(payload);
     renderAll();
     showToast(`Đã cập nhật ${state.articles.length} tin tức mới.`);
   } catch (err) {
@@ -761,19 +666,23 @@ async function refreshNews() {
 function bindEvents() {
   els.marketGate.addEventListener("click", (e) => {
     const pick = e.target.closest("[data-pick-region]");
-    if (pick) {
-      enterMarket(pick.dataset.pickRegion);
-    }
+    if (pick) enterMarket(pick.dataset.pickRegion);
   });
 
   els.enterAllMarketsBtn.addEventListener("click", () => enterMarket("all"));
 
-  els.backToMarketsBtn.addEventListener("click", () => {
+  const goHome = () => {
     state.selectedMarket = null;
     state.activeResearch = null;
+    state.showResearchRefs = false;
     renderAll();
     window.scrollTo({ top: 0, behavior: "smooth" });
-  });
+  };
+
+  els.backToMarketsBtn.addEventListener("click", goHome);
+  els.navMarketBtn.addEventListener("click", goHome);
+  els.brandHomeBtn.addEventListener("click", goHome);
+  els.scrollTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 
   document.querySelector(".market-bar-switch").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-switch-region]");
@@ -806,7 +715,7 @@ function bindEvents() {
     renderIntelligence();
   });
 
-  els.intelligencePanel.addEventListener("click", async (e) => {
+  els.pillarsShowcase.addEventListener("click", async (e) => {
     const pillars = state.activeResearch?.intelligence?.content_pillars || [];
     const saveBtn = e.target.closest(".save-pillar-btn");
     if (saveBtn) {
@@ -850,26 +759,6 @@ function bindEvents() {
       await navigator.clipboard.writeText(fullText);
       showToast("Đã copy trọn bộ kịch bản Content!");
     }
-  });
-
-  els.pinWatchlistBtn.addEventListener("click", async () => {
-    if (!state.activeResearch) return;
-    const kw = state.activeResearch.query;
-    const res = await api("/api/watchlist", {
-      method: "POST",
-      body: JSON.stringify({ keyword: kw }),
-    });
-    state.watchlist = res.watchlist;
-    saveLocalPrefs();
-    renderWatchlist();
-    showToast(`Đã thêm "${kw}" vào danh sách theo dõi hằng ngày!`);
-  });
-
-  els.focusModeBtn.addEventListener("click", () => {
-    state.focusOnly = !state.focusOnly;
-    els.focusModeBtn.classList.toggle("active", state.focusOnly);
-    renderCategories();
-    renderNews();
   });
 
   els.categoryTabs.addEventListener("click", (e) => {
@@ -1018,6 +907,7 @@ function bindEvents() {
     state.savedIdeas = state.savedIdeas.filter((i) => i.id !== id);
     saveLocalPrefs();
     await api(`/api/ideas/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
+    renderIntelligence();
     renderNews();
     renderIdeas();
     showToast("Đã xóa khỏi Kho Ý Tưởng");
@@ -1027,31 +917,6 @@ function bindEvents() {
   els.ideasList.addEventListener("click", handleIdeaClick);
   els.drawerIdeasList.addEventListener("change", handleIdeaChange);
   els.drawerIdeasList.addEventListener("click", handleIdeaClick);
-
-  els.watchlistForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const kw = els.watchlistInput.value.trim();
-    if (!kw) return;
-    const res = await api("/api/watchlist", {
-      method: "POST",
-      body: JSON.stringify({ keyword: kw }),
-    });
-    state.watchlist = res.watchlist;
-    saveLocalPrefs();
-    els.watchlistInput.value = "";
-    renderWatchlist();
-    showToast(`Đã thêm "${kw}". Bấm "Cập nhật tin ngay" để tải tin theo từ khóa này.`);
-  });
-
-  els.watchlistTags.addEventListener("click", async (e) => {
-    const btn = e.target.closest("[data-remove-kw]");
-    if (!btn) return;
-    const kw = btn.dataset.removeKw;
-    const res = await api(`/api/watchlist/${encodeURIComponent(kw)}`, { method: "DELETE" });
-    state.watchlist = res.watchlist;
-    saveLocalPrefs();
-    renderWatchlist();
-  });
 }
 
 async function init() {
