@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkinPulse Radar — Tin Làm Đẹp &amp; Ý Tưởng Video Hằng Ngày</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">SP</div>
+        <div>
+          <h1>SkinPulse Radar</h1>
+          <p class="brand-sub">Bản tin da liễu &amp; thẩm mỹ chuyên sâu dành cho Video Marketing</p>
+        </div>
+      </div>
+
+      <div class="sync-controls">
+        <div class="sync-meta">
+          <span class="sync-label">Cập nhật hằng ngày lúc</span>
+          <input id="dailyHourInput" type="time" value="07:30" aria-label="Giờ cập nhật hằng ngày" />
+          <button id="saveHourBtn" class="btn btn-ghost btn-sm" type="button">Lưu giờ</button>
+        </div>
+        <div class="sync-status">
+          <span id="lastUpdatedText">Chưa cập nhật</span>
+          <button id="openIdeasBtn" class="btn btn-secondary" type="button">
+            Kho Ý Tưởng (<span id="topIdeaCount">0</span>)
+          </button>
+          <button id="refreshBtn" class="btn btn-primary" type="button">Cập nhật tin ngay</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-layout">
+    <!-- STEP 1: Market Selection Landing Screen -->
+    <section id="marketGate" class="market-gate" aria-label="Chọn thị trường research">
+      <div class="gate-intro">
+        <span class="gate-kicker">BƯỚC 1 · CHỌN THỊ TRƯỜNG RESEARCH</span>
+        <h2>Bạn muốn xem tin &amp; research ý tưởng video ở thị trường nào?</h2>
+        <p>Chọn một thị trường bên dưới để đi vào không gian research chi tiết theo từng chuyên mục liệu trình, hoạt chất và gợi ý kịch bản video.</p>
+      </div>
+
+      <div class="market-cards">
+        <article class="market-card market-card-intl" data-pick-region="intl">
+          <div class="market-card-top">
+            <span class="badge badge-region-intl">Quốc tế · EN</span>
+            <span id="gateCountIntl" class="count-pill">0 tin</span>
+          </div>
+          <h3>Thị trường Quốc tế</h3>
+          <p class="market-desc">Cập nhật xu hướng sớm từ Mỹ, Hàn Quốc, Châu Âu trước khi phổ biến tại Việt Nam.</p>
+          <ul class="market-points">
+            <li>Công nghệ &amp; liệu trình mới: Exosome, PDRN, RF Microneedling, HIFU, Laser</li>
+            <li>Nguồn uy tín: Dermatology Times, Allure, Google News Global</li>
+            <li>Bắt trend K-Beauty / TikTok Global &amp; cảnh báo an toàn FDA</li>
+          </ul>
+          <button class="btn btn-primary market-enter-btn" data-pick-region="intl" type="button">
+            Vào Research Quốc tế →
+          </button>
+        </article>
+
+        <article class="market-card market-card-vn" data-pick-region="vn">
+          <div class="market-card-top">
+            <span class="badge badge-region-vn">Việt Nam · VI</span>
+            <span id="gateCountVn" class="count-pill">0 tin</span>
+          </div>
+          <h3>Thị trường Việt Nam</h3>
+          <p class="market-desc">Nắm bắt thị hiếu, vấn đề da thực tế và truyền thông làm đẹp tại Việt Nam.</p>
+          <ul class="market-points">
+            <li>Tạp chí làm đẹp: ELLE Vietnam, Harper's Bazaar VN, L'Officiel VN</li>
+            <li>Tin tức da liễu, thẩm mỹ nội khoa &amp; chăm sóc da trong nước</li>
+            <li>Bản địa hóa nội dung phù hợp nỗi đau và ngôn ngữ khách Việt</li>
+          </ul>
+          <button class="btn btn-secondary market-enter-btn" data-pick-region="vn" type="button">
+            Vào Research Việt Nam →
+          </button>
+        </article>
+      </div>
+
+      <div class="gate-footer">
+        <button id="enterAllMarketsBtn" class="btn btn-ghost btn-sm" type="button">
+          Hoặc xem gộp cả 2 thị trường cùng lúc (<span id="gateCountAll">0</span> tin)
+        </button>
+      </div>
+    </section>
+
+    <!-- STEP 2: Detailed Research Workspace -->
+    <section id="detailWorkspace" class="detail-workspace hidden" aria-label="Không gian research chi tiết">
+      <!-- Active Market Breadcrumb Bar -->
+      <div class="market-bar">
+        <div class="market-bar-left">
+          <button id="backToMarketsBtn" class="btn btn-ghost btn-sm" type="button">← Đổi thị trường</button>
+          <div class="active-market-label">
+            <span id="activeMarketBadge" class="badge badge-region-intl">Quốc tế</span>
+            <strong id="activeMarketTitle">Đang research: Thị trường Quốc tế</strong>
+          </div>
+        </div>
+        <div class="market-bar-switch">
+          <button class="chip market-switch-btn" data-switch-region="intl" type="button">Quốc tế (EN)</button>
+          <button class="chip market-switch-btn" data-switch-region="vn" type="button">Việt Nam (VI)</button>
+          <button class="chip market-switch-btn" data-switch-region="all" type="button">Gộp cả hai</button>
+        </div>
+      </div>
+
+      <!-- On-Demand Treatment Research Bar -->
+      <section class="research-card" aria-label="Research chuyên sâu một liệu trình">
+        <div class="research-head">
+          <div>
+            <h2>Research chuyên sâu theo liệu trình bạn chọn</h2>
+            <p>Nhập đúng tên liệu trình hoặc công nghệ của công ty bạn để tìm tin tức &amp; gợi ý kịch bản video ngay lập tức.</p>
+          </div>
+          <div class="quick-pills" id="quickResearchPills">
+            <button class="quick-pill" data-query="HIFU" type="button">HIFU</button>
+            <button class="quick-pill" data-query="Pico Laser" type="button">Pico Laser</button>
+            <button class="quick-pill" data-query="Peel TCA" type="button">Peel TCA</button>
+            <button class="quick-pill" data-query="Mesotherapy" type="button">Mesotherapy</button>
+            <button class="quick-pill" data-query="Melasma treatment" type="button">Trị nám</button>
+          </div>
+        </div>
+        <form id="researchForm" class="research-form">
+          <input id="researchInput" type="search" placeholder="Nhập liệu trình cần research (vd: HIFU, Pico Laser, Peel da, Cấy Meso, Rejuran...)" required />
+          <select id="researchRegion" aria-label="Khu vực research">
+            <option value="intl">Tìm trong Quốc tế + PubMed</option>
+            <option value="vn">Tìm trong Việt Nam</option>
+            <option value="both">Tìm cả Quốc tế &amp; Việt Nam</option>
+          </select>
+          <button id="researchBtn" class="btn btn-secondary" type="submit">Research ngay</button>
+        </form>
+      </section>
+
+      <!-- Topic Categories (5 unified topics) -->
+      <section class="category-strip" aria-label="Chuyên mục tin tức">
+        <div id="categoryTabs" class="category-tabs"></div>
+        <div id="categoryBanner" class="category-banner"></div>
+      </section>
+
+      <!-- Filter Toolbar (no duplicate Intl/VN clutter) -->
+      <section class="toolbar" aria-label="Bộ lọc tin tức">
+        <div class="filter-group" id="timeFilters">
+          <button class="chip" data-hours="24" type="button">24h qua</button>
+          <button class="chip" data-hours="72" type="button">3 ngày</button>
+          <button class="chip active" data-hours="168" type="button">7 ngày</button>
+          <button class="chip" data-hours="0" type="button">Tất cả</button>
+        </div>
+
+        <div class="toolbar-right">
+          <button id="focusModeBtn" class="chip" type="button" title="Ẩn các tin chung, chỉ giữ lại tin khớp danh sách Từ khóa theo dõi riêng">
+            Chỉ hiện liệu trình của tôi
+          </button>
+          <select id="sortSelect" aria-label="Sắp xếp">
+            <option value="newest">Mới nhất trước</option>
+            <option value="score">Tiềm năng Video cao nhất</option>
+          </select>
+          <input id="searchInput" type="search" placeholder="Lọc nhanh theo từ khóa (vd: Exosome, Peel, Nám)..." />
+        </div>
+      </section>
+
+      <!-- Main 2-Column Workspace -->
+      <div class="workspace-grid">
+        <section class="feed-column" aria-label="Danh sách tin tức">
+          <div class="section-header">
+            <div class="feed-title-wrap">
+              <h2 id="feedTitle">Bản tin hôm nay</h2>
+              <div id="researchActions" class="research-actions hidden">
+                <button id="pinWatchlistBtn" class="btn btn-secondary btn-sm" type="button">+ Theo dõi hằng ngày</button>
+                <button id="exitResearchBtn" class="btn btn-ghost btn-sm" type="button">← Quay lại Bảng tin chung</button>
+              </div>
+            </div>
+            <span id="feedCount" class="count-pill">0 tin</span>
+          </div>
+          <div id="offlineNotice" class="notice hidden"></div>
+          <div id="newsList" class="news-list"></div>
+        </section>
+
+        <aside class="sidebar" aria-label="Công cụ sản xuất video">
+          <section class="panel">
+            <div class="panel-head">
+              <h3>Kho Ý Tưởng Video</h3>
+              <span id="ideaCount" class="count-pill">0</span>
+            </div>
+            <p class="panel-desc">Lưu các tin hay để chuyển thành kịch bản TikTok / Reels / Shorts.</p>
+            <div id="ideasList" class="ideas-list"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h3>Từ khóa theo dõi riêng</h3>
+            </div>
+            <p class="panel-desc">Thêm tên liệu trình hoặc hoạt chất công ty đang đẩy mạnh để kéo tin mỗi ngày.</p>
+            <form id="watchlistForm" class="watchlist-form">
+              <input id="watchlistInput" type="text" placeholder="Vd: Rejuran, PicoSure, Tranexamic..." required />
+              <button class="btn btn-secondary btn-sm" type="submit">Thêm</button>
+            </form>
+            <div id="watchlistTags" class="watchlist-tags"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h3>Trạng thái nguồn tin</h3>
+            </div>
+            <div id="sourcesList" class="sources-list"></div>
+          </section>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- Video Ideas Slide-over Drawer (accessible at any screen width) -->
+  <div id="ideasDrawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="ideasDrawer" class="ideas-drawer hidden" aria-label="Kho Ý Tưởng Video">
+    <div class="drawer-header">
+      <div>
+        <h3>Kho Ý Tưởng Video (<span id="drawerIdeaCount">0</span>)</h3>
+        <p class="panel-desc" style="margin:2px 0 0;">Theo dõi tiến độ viết kịch bản &amp; quay video.</p>
+      </div>
+      <button id="closeIdeasBtn" class="btn btn-ghost btn-sm" type="button">Đóng ✕</button>
+    </div>
+    <div id="drawerIdeasList" class="ideas-list drawer-list"></div>
+  </aside>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
