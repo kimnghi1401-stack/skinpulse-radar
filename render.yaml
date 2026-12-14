@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: skinpulse-radar
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python3 server.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: TZ
+        value: Asia/Ho_Chi_Minh
